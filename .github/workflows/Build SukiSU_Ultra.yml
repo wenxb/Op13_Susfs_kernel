@@ -474,6 +474,25 @@ jobs:
           else
             echo "==> Skipping apk_sign.patch (SukiSU has native manager signing; set OX_TRY_APK_SIGN=1 to attempt)."
           fi
+      - name: "OP13 module_rc backport (initrc injection for builtin)"
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd kernel_workspace
+          mkdir -p "$GITHUB_WORKSPACE/_ox_debug"
+          KSUD_C=""
+          for p in KernelSU/kernel/runtime/ksud.c common/drivers/kernelsu/kernel/runtime/ksud.c; do
+            if [ -f "$p" ]; then KSUD_C="$p"; break; fi
+          done
+          if [ -z "$KSUD_C" ]; then
+            echo "::error::ksud.c not found for module_rc backport"
+            exit 1
+          fi
+          python3 "$GITHUB_WORKSPACE/scripts/op13_module_rc_patch.py" "$KSUD_C"
+          grep -q "MODULE_RC_PATH_VOLD" "$KSUD_C"
+          grep -q "module append done" "$KSUD_C"
+          grep -q "set_module_rc_len_vfs" "$KSUD_C"
+          echo "module_rc: applied to $KSUD_C" | tee -a "$GITHUB_WORKSPACE/_ox_debug/sukisu-compile-compat.txt"
       - name: "SukiSU Nova compile compatibility repairs"
         shell: bash
         run: |
